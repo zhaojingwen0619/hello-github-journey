@@ -1,0 +1,21 @@
+name: 公司官网每日自动巡检
+
+on:
+  workflow_dispatch:          # 允许你在 GitHub 网页上随时手动点一次“立即巡检”
+  schedule:
+    - cron: "0 1 * * *"       # 每天北京时间早上 9:00（UTC 01:00）云端自动跑一次
+
+jobs:
+  check-websites:
+    runs-on: ubuntu-latest    # 免费借用 GitHub 的云端 Linux 电脑来跑
+    steps:
+      - name: 拉取最新代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 运行官网巡检脚本
+        run: python site_monitor.py
