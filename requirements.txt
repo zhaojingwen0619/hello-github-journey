@@ -4,6 +4,7 @@ attrs==26.1.0
 certifi==2026.11.20
 charset-normalizer==3.5.3
 click==8.5.1
+dnspython==2.9.2
 et_xmlfile==2.0.0
 h11==0.16.0
 idna==3.22
@@ -23,8 +24,10 @@ plotly==7.2.0
 protobuf==7.37.0
 pyarrow==26.0.1
 pydeck==0.9.4
+pymongo==4.20.3
 pypdf==7.4.0
 python-dateutil==4.0.0
+python-dotenv==1.2.4
 python-multipart==0.0.35
 referencing==0.37.0
 reportlab==5.1.3
