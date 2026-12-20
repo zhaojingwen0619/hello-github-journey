@@ -12,6 +12,19 @@ from pymongo import MongoClient
 
 # 1. 页面基础配置
 st.set_page_config(page_title="施德普 & 金罗盘 · 云端费用工作台", page_icon="☁️", layout="wide")
+# 安全门禁密码锁：上线公网后，只有输对 .env 里 APP_PASSWORD 的自己人才能解锁看数据
+load_dotenv()
+app_password = os.getenv("APP_PASSWORD")
+if app_password and not st.session_state.get("unlocked"):
+    st.title("🔒 施德普 & 金罗盘 · 云端记账安全登录")
+    pwd_input = st.text_input("请输入访问密码", type="password")
+    if st.button("解锁进入"):
+        if pwd_input == app_password:
+            st.session_state["unlocked"] = True
+            st.rerun()
+        else:
+            st.error("密码不对，请重试！")
+    st.stop()   # 没解锁前，后面的云端账本和图表代码绝对不会执行
 st.title("☁️ 双公司云端协同记账与实时看板")
 st.caption("数据实时存储在你的东京 MongoDB Atlas 云数据库 · 网页录入即保存，关机也不丢")
 
