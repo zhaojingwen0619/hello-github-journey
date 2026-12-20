@@ -5,3 +5,4 @@ test_messy_files/
 excel_practice/
 pdf_practice/
 .env
+.DS_Store
