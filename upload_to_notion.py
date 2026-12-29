@@ -25,12 +25,13 @@ load_dotenv()
 NOTION_TOKEN = os.getenv("NOTION_TOKEN", "").strip().strip('"').strip("'")
 NOTION_VERSION = "2022-06-28"
 
-# 2. 两个学习群对应的 Notion 数据库 ID 与字段标签配置
+# 2. 三个日常收集箱对应的 Notion 数据库 ID 与字段标签配置
 STUDY_GROUPS = {
     "india_book": {
         "label": "📖 印度共读笔记",
         "database_id": "44016a62-4bdb-817e-bec9-d2e6025ba346",
         "title_prop": "章节或主题",
+        "date_prop": "学习日期",
         "img_tag": "讲义图片",
         "audio_tag": "语音转写",
         "text_tag": "老师文字",
@@ -41,11 +42,23 @@ STUDY_GROUPS = {
         "label": "🏔️ 藏语学习笔记",
         "database_id": "44016a62-4bdb-8151-b3c8-ceddc1c8f48e",
         "title_prop": "课时或主题",
+        "date_prop": "学习日期",
         "img_tag": "拼读板书图",
         "audio_tag": "藏语原声",
         "text_tag": "语法文字",
         "summary_prop": None,
         "audio_loc_prop": "语音原声位置",
+    },
+    "daily_gems": {
+        "label": "💎 每日灵感与资源百宝箱",
+        "database_id": "44416a62-4bdb-812e-8e4b-f05a7da89a68",
+        "title_prop": "灵感或资源主题",
+        "date_prop": "收藏日期",
+        "img_tag": "好图收藏",
+        "audio_tag": "语音灵感",
+        "text_tag": "微信金句",
+        "summary_prop": "内容摘要",
+        "audio_loc_prop": None,
     },
 }
 
@@ -462,7 +475,7 @@ def process_folder(cfg: dict, inbox: Path, archive_box: Path) -> int:
 
     properties = {
         cfg["title_prop"]: {"title": [{"text": {"content": main_title}}]},
-        "学习日期": {"date": {"start": today_str}},
+        cfg["date_prop"]: {"date": {"start": today_str}},
         "资料类型": {"multi_select": tags},
     }
 
@@ -513,6 +526,7 @@ def main():
         print("📂 收件箱目前是空的，支持同时放入【.txt文字 + .m4a/.mp3录音 + 图片】：")
         print(f"   1) 印度共读群 -> {(base_dir / 'india_book').resolve()}")
         print(f"   2) 藏语学习群 -> {(base_dir / 'tibetan').resolve()}")
+        print(f"   3) 微信灵感百宝箱 -> {(base_dir / 'daily_gems').resolve()}")
     else:
         print("-" * 50)
         print(f"🎉 本次共成功永久归档 {total_files} 个学习素材到 Notion！")

@@ -10,6 +10,17 @@ from dotenv import load_dotenv
 from openpyxl.styles import Alignment, Font, PatternFill
 from pymongo import MongoClient
 
+# 如果本地或服务器配置了 SENTRY_DSN 且安装了 sentry-sdk，自动开启 7×24h 线上报错黑匣子守护
+load_dotenv()
+try:
+    import sentry_sdk
+
+    _sentry_dsn = os.getenv("SENTRY_DSN", "").strip().strip('"').strip("'")
+    if _sentry_dsn:
+        sentry_sdk.init(dsn=_sentry_dsn, traces_sample_rate=1.0)
+except ImportError:
+    pass
+
 # 1. 页面基础配置
 st.set_page_config(page_title="施德普 & 金罗盘 · 云端费用工作台", page_icon="☁️", layout="wide")
 # 安全门禁密码锁：上线公网后，只有输对 .env 里 APP_PASSWORD 的自己人才能解锁看数据

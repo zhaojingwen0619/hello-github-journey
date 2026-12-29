@@ -1,0 +1,309 @@
+# 导入 io 与 re，用来在内存里生成带水印 PDF、Excel 台账以及提取日期金额
+import io
+import os
+import re
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+# 导入数据处理、网页界面、离线识字与 PDF 水印核心库
+import pandas as pd
+import streamlit as st
+from dotenv import load_dotenv
+from ocrmac import ocrmac
+from openpyxl.styles import Alignment, Font, PatternFill
+from pypdf import PdfReader, PdfWriter
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+from reportlab.pdfgen import canvas
+
+# 直接复用咱们已经打磨好的 Notion 归档引擎与 Obsidian 电子书入库引擎！
+import ebook_to_obsidian
+import upload_to_notion
+
+# 1. 加载 .env 环境变量，并自动启动 Day 20 配置好的 Sentry 黑匣子守护
+load_dotenv()
+try:
+    import sentry_sdk
+
+    _dsn = os.getenv("SENTRY_DSN", "").strip().strip('"').strip("'")
+    if _dsn:
+        sentry_sdk.init(dsn=_dsn, traces_sample_rate=1.0)
+except ImportError:
+    pass
+
+# 2. 网页标题与宽屏布局配置
+st.set_page_config(
+    page_title="个人学习 & 双公司全能 AI 办公总控台",
+    page_icon="🚀",
+    layout="wide",
+)
+
+
+@st.cache_resource
+def init_chinese_pdf_font():
+    """在服务器生命周期内只注册一次 PDF 中文字体，避免重复注册报错"""
+    pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
+    return "STSong-Light"
+
+
+def make_watermark_overlay(page_w: float, page_h: float, text: str, page_num: int, total_pages: int):
+    """生成单页 35 度斜向半透明防伪水印 + 底部统一页码图层"""
+    font_name = init_chinese_pdf_font()
+    packet = io.BytesIO()
+    c = canvas.Canvas(packet, pagesize=(page_w, page_h))
+
+    c.setFont(font_name, 22)
+    c.setFillColorRGB(0.45, 0.45, 0.45, alpha=0.16)
+    for ratio_y in (0.75, 0.50, 0.25):
+        c.saveState()
+        c.translate(page_w * 0.5, page_h * ratio_y)
+        c.rotate(35)
+        c.drawCentredString(0, 0, text)
+        c.restoreState()
+
+    c.setFont(font_name, 10)
+    c.setFillColorRGB(0.35, 0.35, 0.35, alpha=0.9)
+    c.drawCentredString(page_w * 0.5, 24, f"第 {page_num} 页 / 共 {total_pages} 页")
+    c.save()
+    packet.seek(0)
+    return PdfReader(packet).pages[0]
+
+
+# ================= 左侧导航栏 =================
+st.sidebar.title("🚀 全能 AI 办公总控台")
+st.sidebar.caption("Day 20 里程碑作品 · 四大神器合体")
+
+tool_choice = st.sidebar.radio(
+    "请选择要使用的功能模块：",
+    [
+        "📲 1. 微信图文音归档 Notion",
+        "📚 2. PDF 电子书入库 Obsidian",
+        "📄 3. 双公司 PDF 合并加水印",
+        "🔍 4. 图片批量离线识字转 Excel",
+    ],
+)
+
+st.sidebar.divider()
+st.sidebar.success("🛡️ Sentry 黑匣子状态：" + ("已开启守护" if os.getenv("SENTRY_DSN") else "未配置 DSN"))
+
+# ================= 模块 1：微信图文音归档 Notion =================
+if tool_choice.startswith("📲"):
+    st.title("📲 微信图文音一键永久归档 Notion")
+    st.caption("无需手动新建 .txt 或翻找文件夹：直接在网页里粘贴聊天文字、拖入图片与 .m4a 录音，一键离线识字直传 Notion！")
+
+    group_map = {
+        "📖 印度共读笔记": "india_book",
+        "🏔️ 藏语学习笔记": "tibetan",
+        "💎 每日灵感与资源百宝箱": "daily_gems",
+    }
+    selected_label = st.selectbox("1️⃣ 选择要存入的 Notion 目标库：", list(group_map.keys()))
+    folder_key = group_map[selected_label]
+    cfg = upload_to_notion.STUDY_GROUPS[folder_key]
+
+    col_a, col_b = st.columns(2)
+    with col_a:
+        note_title_input = st.text_input(
+            "2️⃣ 本次笔记主题（选填，填了会自动用作卡片标题）：",
+            placeholder="例如：Bytes共读第2节 / 藏文元音拼读 / 朋友分享的好书单",
+        )
+        pasted_text = st.text_area(
+            "3️⃣ 直接粘贴微信聊天/讲义文字（选填，省去自己建 .txt 文件！）：",
+            height=180,
+            placeholder="把微信里复制的老师与群友文字直接 Command+V 粘到这里...",
+        )
+    with col_b:
+        uploaded_media = st.file_uploader(
+            "4️⃣ 拖入图片（.png/.jpg/.webp）或原声录音（.m4a/.mp3）：",
+            type=["png", "jpg", "jpeg", "webp", "gif", "m4a", "mp3", "wav", "aac", "txt", "md"],
+            accept_multiple_files=True,
+        )
+
+    if st.button("🚀 一键离线识字并永久存入 Notion", type="primary"):
+        if not pasted_text.strip() and not uploaded_media:
+            st.warning("请至少粘贴一段文字，或拖入至少 1 个图片/录音文件哦！")
+        else:
+            inbox_dir = Path("notion_uploads") / folder_key
+            archive_dir = Path("notion_uploads") / "archived" / folder_key
+            inbox_dir.mkdir(parents=True, exist_ok=True)
+            archive_dir.mkdir(parents=True, exist_ok=True)
+
+            # 如果网页文本框填了文字，自动帮用户在收件箱生成 .txt 文件
+            if pasted_text.strip():
+                safe_title = re.sub(r'[\\/:*?"<>|]+', "_", note_title_input.strip()) or "网页快捷归档文字"
+                (inbox_dir / f"{safe_title}.txt").write_text(pasted_text.strip(), encoding="utf-8")
+
+            # 把拖进网页的所有图片和录音写入收件箱（如果只有图片且填了主题且只有1张，也保留原文件名方便编号排序）
+            for uf in uploaded_media:
+                (inbox_dir / uf.name).write_bytes(uf.getvalue())
+
+            with st.spinner(f"正在调用 Apple Vision 离线识字并上传至 Notion【{selected_label}】，请稍候..."):
+                count = upload_to_notion.process_folder(cfg, inbox_dir, archive_dir)
+
+            st.balloons()
+            st.success(f"🎉 大功告成！共归档 {count} 份学习素材到 Notion【{selected_label}】，原文件已自动移入本地归档箱！")
+
+# ================= 模块 2：PDF 电子书入库 Obsidian =================
+elif tool_choice.startswith("📚"):
+    st.title("📚 PDF 电子书全自动扫描入库 Obsidian 视觉书架")
+    st.caption("自动截取 PDF 第 1 页作为书架缩略封面 · 文字版秒提 / 影印扫描版调用苹果原厂 Vision 离线识字 · 每 20 页分卷并支持阅读百分比！")
+
+    pdf_book = st.file_uploader("拖入整本 PDF 电子书（单本最大支持 200MB）：", type=["pdf"])
+    inbox_pdfs = sorted(p.name for p in Path("ebook_inbox").glob("*.pdf")) if Path("ebook_inbox").exists() else []
+    if inbox_pdfs:
+        st.info(f"📂 检测到本地 `ebook_inbox` 收件箱里已有待处理电子书：{', '.join(inbox_pdfs)}")
+
+    if st.button("📖 开始全书智能扫描并上架 Obsidian", type="primary"):
+        inbox_dir = Path("ebook_inbox")
+        inbox_dir.mkdir(parents=True, exist_ok=True)
+
+        if pdf_book is not None:
+            target_pdf = inbox_dir / pdf_book.name
+            target_pdf.write_bytes(pdf_book.getvalue())
+
+        waiting_pdfs = sorted(p for p in inbox_dir.iterdir() if p.is_file() and p.suffix.lower() == ".pdf")
+        if not waiting_pdfs:
+            st.warning("请先在上方拖入一本 PDF 电子书（或把 PDF 放进 ebook_inbox 文件夹）！")
+        else:
+            for p_file in waiting_pdfs:
+                with st.spinner(f"正在扫描入库《{p_file.stem}》（可在 PyCharm 终端查看逐页实时倒计时，每 20 页实时写入 Obsidian）..."):
+                    ebook_to_obsidian.convert_single_pdf(p_file)
+            st.balloons()
+            st.success("🏆 全书已成功入库并挂上你的 Obsidian【📚 封面书架】！快切到 Obsidian 点开欣赏吧！")
+
+# ================= 模块 3：双公司 PDF 合并加水印 =================
+elif tool_choice.startswith("📄"):
+    st.title("📄 双公司 PDF 标书/报告批量合并 & 斜向防伪水印")
+    st.caption("自动适应每页纸张尺寸，盖上 3 排 35° 半透明防盗印水印与底部统一连续页码")
+
+    preset = st.radio(
+        "选择公司防伪水印模板：",
+        [
+            "西安施德普遥感科技有限公司 · 仅供项目内部使用",
+            "陕西金罗盘生态科技有限公司 · 保密技术方案",
+            "自定义水印文字",
+        ],
+        horizontal=True,
+    )
+    if preset == "自定义水印文字":
+        wm_text = st.text_input("请输入自定义水印内容：", value="内部保密资料 · 请勿外传")
+    else:
+        wm_text = preset
+
+    pdf_uploads = st.file_uploader("按合并顺序拖入 1 份或多份 PDF 文件：", type=["pdf"], accept_multiple_files=True)
+
+    if pdf_uploads and st.button("🔏 立即合并并加盖防伪水印", type="primary"):
+        readers = []
+        total_pages = 0
+        for uf in pdf_uploads:
+            r = PdfReader(io.BytesIO(uf.getvalue()))
+            if r.is_encrypted:
+                r.decrypt("")
+            readers.append((uf.name, r))
+            total_pages += len(r.pages)
+
+        writer = PdfWriter()
+        cur = 0
+        for _fname, r in readers:
+            for page in r.pages:
+                cur += 1
+                pw, ph = float(page.mediabox.width), float(page.mediabox.height)
+                overlay = make_watermark_overlay(pw, ph, wm_text, cur, total_pages)
+                wp = writer.add_page(page)
+                wp.merge_page(overlay, over=True)
+
+        out_buf = io.BytesIO()
+        writer.write(out_buf)
+        out_buf.seek(0)
+
+        today_tag = datetime.now().strftime("%Y%m%d")
+        st.success(f"✅ 处理完成！共合并 {len(pdf_uploads)} 份 PDF，合计 {total_pages} 页。")
+        st.download_button(
+            label="📥 点击下载加好水印的正式 PDF",
+            data=out_buf.getvalue(),
+            file_name=f"{today_tag}_合并加水印正式版.pdf",
+            mime="application/pdf",
+        )
+
+# ================= 模块 4：图片离线批量识字转 Excel =================
+elif tool_choice.startswith("🔍"):
+    st.title("🔍 票据/验收单图片离线批量识字 → 精装修 Excel 台账")
+    st.caption("100% 本地调用 Mac 原厂 Apple Vision 引擎，断网可用、零费用、外业敏感单据不出本机")
+
+    ocr_imgs = st.file_uploader(
+        "拖入 1 张或多张需要提取文字的单据/截图：",
+        type=["png", "jpg", "jpeg", "webp", "bmp", "tiff"],
+        accept_multiple_files=True,
+    )
+
+    if ocr_imgs and st.button("⚡ 开始批量离线识字", type="primary"):
+        records = []
+        txt_parts = []
+
+        with tempfile.TemporaryDirectory() as tmp_d:
+            for uf in ocr_imgs:
+                tmp_img = Path(tmp_d) / uf.name
+                tmp_img.write_bytes(uf.getvalue())
+
+                res = ocrmac.OCR(
+                    str(tmp_img),
+                    recognition_level="accurate",
+                    language_preference=["zh-Hans", "en-US"],
+                ).recognize()
+                res_sorted = sorted(res, key=lambda item: (-round(item[2][1], 2), item[2][0]))
+                lines = [t.strip() for t, _c, _b in res_sorted if t.strip()]
+                full_txt = "\n".join(lines)
+
+                date_m = re.search(r"202\d[-/年.]\d{1,2}[-/月.]\d{1,2}", full_txt)
+                money_m = re.search(r"(?:金额|总计|合计|￥|¥)[：:\s]*([0-9]+(?:\.[0-9]+)?)", full_txt)
+
+                records.append(
+                    {
+                        "文件名": uf.name,
+                        "识别行数": len(lines),
+                        "自动提取日期": date_m.group(0) if date_m else "",
+                        "自动提取金额_元": float(money_m.group(1)) if money_m else None,
+                        "识别完整文字": full_txt,
+                    }
+                )
+                txt_parts.append(f"===== {uf.name} =====\n{full_txt}\n")
+
+        df = pd.DataFrame(records)
+        st.success(f"✅ 成功识别 {len(records)} 张图片！")
+        st.dataframe(df, width="stretch")
+
+        excel_buf = io.BytesIO()
+        with pd.ExcelWriter(excel_buf, engine="openpyxl") as writer:
+            df.to_excel(writer, sheet_name="图片识字台账", index=False)
+            ws = writer.book.active
+            h_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
+            h_font = Font(name="微软雅黑", size=11, bold=True, color="FFFFFF")
+            for cell in ws[1]:
+                cell.fill = h_fill
+                cell.font = h_font
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+            for row in ws.iter_rows(min_row=2):
+                for cell in row:
+                    cell.alignment = Alignment(vertical="top", wrap_text=True)
+            ws.column_dimensions["A"].width = 28
+            ws.column_dimensions["B"].width = 12
+            ws.column_dimensions["C"].width = 16
+            ws.column_dimensions["D"].width = 16
+            ws.column_dimensions["E"].width = 58
+        excel_buf.seek(0)
+
+        c1, c2 = st.columns(2)
+        with c1:
+            st.download_button(
+                "📥 下载精装修 Excel 台账 (.xlsx)",
+                data=excel_buf.getvalue(),
+                file_name="批量图片识字台账.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        with c2:
+            st.download_button(
+                "📥 下载纯文本汇总 (.txt)",
+                data="\n".join(txt_parts).encode("utf-8"),
+                file_name="批量图片文字汇总.txt",
+                mime="text/plain",
+            )
