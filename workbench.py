@@ -9,6 +9,7 @@ from pathlib import Path
 # 导入数据处理、网页界面、离线识字与 PDF 水印核心库
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 from dotenv import load_dotenv
 from ocrmac import ocrmac
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -17,7 +18,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfgen import canvas
 
-# 直接复用咱们已经打磨好的 Notion 归档引擎、Obsidian 电子书引擎与 Word 报价单引擎！
+# 直接复用咱们已经打磨好的 Notion、Obsidian、Word 报价单与 GIS 卫星地图引擎！
+import build_project_map
 import ebook_to_obsidian
 import generate_quotation_docx
 import upload_to_notion
@@ -73,7 +75,7 @@ def make_watermark_overlay(page_w: float, page_h: float, text: str, page_num: in
 
 # ================= 左侧导航栏 =================
 st.sidebar.title("🚀 全能 AI 办公总控台")
-st.sidebar.caption("Day 21 升级版 · 五大神器合体")
+st.sidebar.caption("Day 22 升级版 · 六大神器合体")
 
 tool_choice = st.sidebar.radio(
     "请选择要使用的功能模块：",
@@ -83,6 +85,7 @@ tool_choice = st.sidebar.radio(
         "📄 3. 双公司 PDF 合并加水印",
         "🔍 4. 图片批量离线识字转 Excel",
         "📝 5. 双公司 Word 报价单生成器",
+        "🗺️ 6. 双公司项目 GIS 卫星一张图",
     ],
 )
 
@@ -386,4 +389,59 @@ elif tool_choice.startswith("📝"):
         )
     else:
         st.warning("请至少保留 1 行服务项目明细哦！")
+
+# ================= 模块 6：双公司项目 GIS 卫星一张图 =================
+elif tool_choice.startswith("🗺️"):
+    st.title("🗺️ 双公司遥感 & 生态项目 GIS 卫星分布一张图")
+    st.caption("支持切换高清卫星影像 / 街道 / 地形等高线底图 · 点击坐标点看项目卡片 · 点击地图任意处查经纬度 · 导出独立 HTML 发客户！")
+
+    col_m1, col_m2 = st.columns([2, 1])
+    with col_m1:
+        uploaded_coords = st.file_uploader(
+            "可选：上传包含【项目名称、归属公司、纬度、经度】列的 Excel / CSV（不上传则默认展示陕西省示例点位）：",
+            type=["xlsx", "csv"],
+        )
+    with col_m2:
+        default_sat = st.toggle("默认开启 🛰️ 高清卫星影像底图", value=True)
+
+    if uploaded_coords is not None:
+        if uploaded_coords.name.lower().endswith(".csv"):
+            base_map_df = pd.read_csv(uploaded_coords)
+        else:
+            base_map_df = pd.read_excel(uploaded_coords)
+    else:
+        base_map_df = pd.DataFrame(build_project_map.DEFAULT_PROJECTS)
+
+    st.markdown("#### 1️⃣ 在线编辑项目坐标点（改完经纬度或点底部 `+` 加新项目，下方卫星地图实时刷新！）")
+    edited_map_df = st.data_editor(
+        base_map_df,
+        num_rows="dynamic",
+        width="stretch",
+        column_config={
+            "归属公司": st.column_config.SelectboxColumn(
+                "归属公司",
+                options=["西安施德普遥感", "陕西金罗盘生态"],
+                default="西安施德普遥感",
+            ),
+            "纬度": st.column_config.NumberColumn("纬度 (°N)", format="%.4f"),
+            "经度": st.column_config.NumberColumn("经度 (°E)", format="%.4f"),
+            "预算_万元": st.column_config.NumberColumn("预算（万元）", min_value=0.0, step=5.0, format="%.1f"),
+        },
+    )
+
+    valid_points = edited_map_df.dropna(subset=["纬度", "经度"])
+    st.markdown(f"#### 2️⃣ 实时交互卫星地图（当前共标绘 **{len(valid_points)}** 个项目点位）")
+
+    fmap = build_project_map.build_interactive_map(valid_points, default_satellite=default_sat)
+    map_html = fmap.get_root().render()
+    components.html(map_html, height=560)
+
+    st.download_button(
+        label="📥 下载独立可交互地图网页 (.html) 发给客户/领导",
+        data=map_html.encode("utf-8"),
+        file_name=f"{datetime.now().strftime('%Y%m%d')}_双公司项目分布卫星一张图.html",
+        mime="text/html",
+        type="primary",
+    )
+
 
