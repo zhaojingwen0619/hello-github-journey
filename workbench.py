@@ -17,8 +17,9 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfgen import canvas
 
-# 直接复用咱们已经打磨好的 Notion 归档引擎与 Obsidian 电子书入库引擎！
+# 直接复用咱们已经打磨好的 Notion 归档引擎、Obsidian 电子书引擎与 Word 报价单引擎！
 import ebook_to_obsidian
+import generate_quotation_docx
 import upload_to_notion
 
 # 1. 加载 .env 环境变量，并自动启动 Day 20 配置好的 Sentry 黑匣子守护
@@ -72,7 +73,7 @@ def make_watermark_overlay(page_w: float, page_h: float, text: str, page_num: in
 
 # ================= 左侧导航栏 =================
 st.sidebar.title("🚀 全能 AI 办公总控台")
-st.sidebar.caption("Day 20 里程碑作品 · 四大神器合体")
+st.sidebar.caption("Day 21 升级版 · 五大神器合体")
 
 tool_choice = st.sidebar.radio(
     "请选择要使用的功能模块：",
@@ -81,6 +82,7 @@ tool_choice = st.sidebar.radio(
         "📚 2. PDF 电子书入库 Obsidian",
         "📄 3. 双公司 PDF 合并加水印",
         "🔍 4. 图片批量离线识字转 Excel",
+        "📝 5. 双公司 Word 报价单生成器",
     ],
 )
 
@@ -307,3 +309,81 @@ elif tool_choice.startswith("🔍"):
                 file_name="批量图片文字汇总.txt",
                 mime="text/plain",
             )
+
+# ================= 模块 5：双公司 Word 报价单生成器 =================
+elif tool_choice.startswith("📝"):
+    st.title("📝 双公司正式 Word 项目报价单生成器")
+    st.caption("一键切换施德普 / 金罗盘企业抬头 · 在线增删报价明细 · 自动计算总价与财务规范人民币大写 · 导出精排版 .docx！")
+
+    company_choice = st.radio(
+        "1️⃣ 选择报价公司抬头：",
+        list(generate_quotation_docx.COMPANY_PROFILES.keys()),
+        horizontal=True,
+    )
+
+    col1, col2, col3 = st.columns([2, 2, 1])
+    with col1:
+        client_input = st.text_input("2️⃣ 客户单位名称：", value="陕西省某生态规划研究院")
+    with col2:
+        project_input = st.text_input("3️⃣ 项目名称：", value="矿山生态修复遥感动态监测技术服务")
+    with col3:
+        valid_days_input = st.number_input("报价有效期（天）：", min_value=7, max_value=365, value=30, step=5)
+
+    st.markdown("#### 4️⃣ 编辑服务明细表（支持直接在单元格修改，或点击表格最底部 `+` 新增行）")
+    default_rows = pd.DataFrame(
+        [
+            {"服务项目名称": "高分辨率卫星遥感影像采购与预处理", "规格说明": "0.5m 亚米级多光谱影像正射校正与融合", "单位": "景", "数量": 2.0, "单价": 18500.0},
+            {"服务项目名称": "无人机倾斜摄影三维实景建模", "规格说明": "重点区域 5cm 分辨率航测", "单位": "km²", "数量": 6.0, "单价": 8000.0},
+            {"服务项目名称": "遥感专题解译与成果评估报告编制", "规格说明": "含矢量图斑入库、专题图件及评审配合", "单位": "项", "数量": 1.0, "单价": 43500.0},
+        ]
+    )
+    edited_df = st.data_editor(
+        default_rows,
+        num_rows="dynamic",
+        width="stretch",
+        column_config={
+            "数量": st.column_config.NumberColumn("数量", min_value=0.0, step=1.0),
+            "单价": st.column_config.NumberColumn("单价（元）", min_value=0.0, step=500.0, format="%.2f"),
+        },
+    )
+
+    # 实时计算当前报价总额与人民币大写，所见即所得
+    valid_records = [
+        row for row in edited_df.fillna({"服务项目名称": "", "规格说明": "", "单位": "项", "数量": 0, "单价": 0}).to_dict("records")
+        if str(row.get("服务项目名称", "")).strip()
+    ]
+    live_total = sum(float(r.get("数量", 0) or 0) * float(r.get("单价", 0) or 0) for r in valid_records)
+    live_upper = generate_quotation_docx.rmb_to_chinese_upper(live_total)
+
+    m1, m2 = st.columns([1, 2])
+    m1.metric("当前报价总计", f"¥ {live_total:,.2f}")
+    m2.info(f"💴 **人民币大写**：{live_upper}")
+
+    col_t1, col_t2 = st.columns(2)
+    with col_t1:
+        tax_note_input = st.text_input("税费说明：", value="以上报价为含税总价（可开具增值税专用发票）。")
+    with col_t2:
+        pay_note_input = st.text_input("付款与交付条款：", value="合同签订后支付 40% 预付款，成果提交验收合格后支付 60% 尾款。")
+
+    if valid_records:
+        docx_bytes, _tot, _up = generate_quotation_docx.build_quotation_docx(
+            company_name=company_choice,
+            client_name=client_input.strip() or "待补充客户单位",
+            project_name=project_input.strip() or "技术服务项目",
+            items=valid_records,
+            valid_days=int(valid_days_input),
+            tax_note=tax_note_input,
+            extra_notes=pay_note_input,
+        )
+        short_co = "施德普" if "施德普" in company_choice else "金罗盘"
+        file_name = f"{datetime.now().strftime('%Y%m%d')}_{short_co}_{project_input.strip()[:16]}_报价单.docx"
+        st.download_button(
+            label="📥 一键下载精排版正式 Word 报价单 (.docx)",
+            data=docx_bytes,
+            file_name=file_name,
+            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            type="primary",
+        )
+    else:
+        st.warning("请至少保留 1 行服务项目明细哦！")
+
