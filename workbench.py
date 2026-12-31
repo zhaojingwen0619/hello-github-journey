@@ -18,10 +18,11 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfgen import canvas
 
-# 直接复用咱们已经打磨好的 Notion、Obsidian、Word 报价单与 GIS 卫星地图引擎！
+# 直接复用咱们已经打磨好的 Notion、Obsidian、Word 报价单、GIS 卫星地图与 PPT 汇报引擎！
 import build_project_map
 import ebook_to_obsidian
 import generate_quotation_docx
+import generate_report_pptx
 import upload_to_notion
 
 # 1. 加载 .env 环境变量，并自动启动 Day 20 配置好的 Sentry 黑匣子守护
@@ -75,7 +76,7 @@ def make_watermark_overlay(page_w: float, page_h: float, text: str, page_num: in
 
 # ================= 左侧导航栏 =================
 st.sidebar.title("🚀 全能 AI 办公总控台")
-st.sidebar.caption("Day 22 升级版 · 六大神器合体")
+st.sidebar.caption("Day 23 升级版 · 七大神器合体")
 
 tool_choice = st.sidebar.radio(
     "请选择要使用的功能模块：",
@@ -86,6 +87,7 @@ tool_choice = st.sidebar.radio(
         "🔍 4. 图片批量离线识字转 Excel",
         "📝 5. 双公司 Word 报价单生成器",
         "🗺️ 6. 双公司项目 GIS 卫星一张图",
+        "📽️ 7. 双公司项目汇报 PPT 生成器",
     ],
 )
 
@@ -443,5 +445,70 @@ elif tool_choice.startswith("🗺️"):
         mime="text/html",
         type="primary",
     )
+
+# ================= 模块 7：双公司项目汇报 PPT 生成器 =================
+elif tool_choice.startswith("📽️"):
+    st.title("📽️ 双公司正式项目汇报 PPT (.pptx) 一键生成器")
+    st.caption("一键切换施德普深空蓝 / 金罗盘深海青绿主题 · 自动生成 5 页宽屏 16:9 汇报文稿（含 KPI 卡片、进度表与可编辑原生柱状图！）")
+
+    ppt_company = st.radio(
+        "1️⃣ 选择汇报公司视觉主题：",
+        list(generate_report_pptx.PPT_THEMES.keys()),
+        horizontal=True,
+    )
+
+    p_col1, p_col2 = st.columns([2, 1])
+    with p_col1:
+        ppt_title = st.text_input("2️⃣ 汇报 PPT 主标题：", value="2026 年度遥感与生态修复项目阶段汇报")
+        ppt_subtitle = st.text_input("副标题：", value="多源卫星影像解译 × 无人机航测 × 数智化平台成果展示")
+    with p_col2:
+        ppt_presenter = st.text_input("汇报人：", value="项目负责人")
+        ppt_upload = st.file_uploader("可选：上传项目台账 Excel / CSV：", type=["xlsx", "csv"])
+
+    ppt_summary = st.text_area(
+        "3️⃣ 阶段工作亮点与下步计划（自动排入第 2 页 KPI 总结卡片）：",
+        height=100,
+        value=(
+            "1. 本阶段稳步推进秦岭北麓矿山生态修复监测、铜川生态状况评估与榆林神木采空区形变监测等重点项目；\n"
+            "2. 已全面打通“卫星 InSAR 普查 + 无人机倾斜摄影建模 + 自动化报告/地图交付”标准化工作流；\n"
+            "3. 下阶段将重点加快在建项目成果评审与验收交付，持续拓展陕北与陕南生态修复市场。"
+        ),
+    )
+
+    if ppt_upload is not None:
+        base_ppt_df = pd.read_csv(ppt_upload) if ppt_upload.name.lower().endswith(".csv") else pd.read_excel(ppt_upload)
+    else:
+        base_ppt_df = pd.DataFrame(generate_report_pptx.DEFAULT_REPORT_ROWS)
+
+    st.markdown("#### 4️⃣ 编辑汇报项目明细（自动生成第 3 页汇总表 & 第 4 页原生柱状图）")
+    edited_ppt_df = st.data_editor(
+        base_ppt_df,
+        num_rows="dynamic",
+        width="stretch",
+        column_config={
+            "预算_万元": st.column_config.NumberColumn("预算（万元）", min_value=0.0, step=5.0, format="%.1f"),
+        },
+    )
+
+    if not edited_ppt_df.empty:
+        pptx_bytes = generate_report_pptx.build_report_pptx(
+            company_name=ppt_company,
+            report_title=ppt_title.strip() or "项目阶段工作汇报",
+            subtitle=ppt_subtitle.strip() or "阶段成果与下步工作计划",
+            presenter=ppt_presenter.strip() or "项目负责人",
+            summary_text=ppt_summary.strip(),
+            df=edited_ppt_df,
+        )
+        short_co = "施德普" if "施德普" in ppt_company else "金罗盘"
+        st.download_button(
+            label="📥 一键生成并下载 5 页正式汇报 PPT (.pptx)",
+            data=pptx_bytes,
+            file_name=f"{datetime.now().strftime('%Y%m%d')}_{short_co}_项目阶段汇报.pptx",
+            mime="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            type="primary",
+        )
+    else:
+        st.warning("请至少保留 1 行项目数据再生成 PPT 哦！")
+
 
 
