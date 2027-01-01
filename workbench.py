@@ -18,9 +18,11 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfgen import canvas
 
-# 直接复用咱们已经打磨好的 Notion、Obsidian、Word 报价单、GIS 卫星地图与 PPT 汇报引擎！
+# 直接复用咱们已经打磨好的全套办公与学习引擎！
+import batch_photo_studio
 import build_project_map
 import ebook_to_obsidian
+import generate_qr_cards
 import generate_quotation_docx
 import generate_report_pptx
 import upload_to_notion
@@ -76,7 +78,7 @@ def make_watermark_overlay(page_w: float, page_h: float, text: str, page_num: in
 
 # ================= 左侧导航栏 =================
 st.sidebar.title("🚀 全能 AI 办公总控台")
-st.sidebar.caption("Day 23 升级版 · 七大神器合体")
+st.sidebar.caption("Day 25 升级版 · 九大神器合体")
 
 tool_choice = st.sidebar.radio(
     "请选择要使用的功能模块：",
@@ -88,6 +90,8 @@ tool_choice = st.sidebar.radio(
         "📝 5. 双公司 Word 报价单生成器",
         "🗺️ 6. 双公司项目 GIS 卫星一张图",
         "📽️ 7. 双公司项目汇报 PPT 生成器",
+        "📱 8. 企业二维码名片与资产贴纸",
+        "🖼️ 9. 外业照片瘦身与留痕水印",
     ],
 )
 
@@ -509,6 +513,158 @@ elif tool_choice.startswith("📽️"):
         )
     else:
         st.warning("请至少保留 1 行项目数据再生成 PPT 哦！")
+
+# ================= 模块 8：企业二维码名片与资产贴纸 =================
+elif tool_choice.startswith("📱"):
+    st.title("📱 企业品牌二维码名片 & 批量外业资产贴纸生成器")
+    st.caption("100% 本地离线生成永久有效高清静态码（无广告、永不过期）· 支持官网直达、手机一键存通讯录 vCard 与批量贴纸打包")
+
+    qr_tab1, qr_tab2, qr_tab3 = st.tabs(
+        ["🌐 官网直达品牌码", "👤 电子通讯录名片码 (vCard)", "🏷️ 批量外业资产贴纸 (.zip)"]
+    )
+
+    # --- 子标签 1：官网直达品牌二维码 ---
+    with qr_tab1:
+        q_c1, q_c2 = st.columns([1.2, 1])
+        with q_c1:
+            qr_co = st.radio("选择企业品牌主题：", list(generate_qr_cards.QR_THEMES.keys()))
+            co_cfg = generate_qr_cards.QR_THEMES[qr_co]
+            qr_url = st.text_input("扫码跳转网址（或任意文字）：", value=co_cfg["website"])
+            qr_title = st.text_input("卡片顶部大标题：", value=qr_co)
+            qr_sub = st.text_input("卡片金色副标题：", value=co_cfg["subtitle"])
+            qr_hint = st.text_input("底部扫码提示语：", value=f"📱 微信扫码访问官网：{qr_url}")
+        with q_c2:
+            if qr_url.strip():
+                site_png = generate_qr_cards.build_qr_card_png(
+                    payload=qr_url.strip(),
+                    company_name=qr_co,
+                    card_title=qr_title.strip() or qr_co,
+                    card_subtitle=qr_sub.strip(),
+                    footer_hint=qr_hint.strip(),
+                )
+                st.image(site_png, width=320)
+                st.download_button(
+                    "📥 下载高清品牌二维码卡片 (.png)",
+                    data=site_png,
+                    file_name=f"{co_cfg['short_name']}_官网二维码名片.png",
+                    mime="image/png",
+                    type="primary",
+                )
+
+    # --- 子标签 2：电子通讯录名片码 (vCard) ---
+    with qr_tab2:
+        v_c1, v_c2 = st.columns([1.2, 1])
+        with v_c1:
+            vc_co = st.selectbox("归属公司：", list(generate_qr_cards.QR_THEMES.keys()), key="vc_co")
+            vc_cfg = generate_qr_cards.QR_THEMES[vc_co]
+            vc_name = st.text_input("姓名：", value="赵雯")
+            vc_title = st.text_input("职位：", value="总经理 / 项目负责人")
+            vc_phone = st.text_input("联系电话（选填，不填则不写入码中）：", value="")
+            vc_email = st.text_input("联系邮箱：", value=vc_cfg["email"])
+            vc_addr = st.text_input("办公地址：", value=vc_cfg["address"])
+        with v_c2:
+            vcard_str = generate_qr_cards.make_vcard_text(
+                full_name=vc_name,
+                company=vc_co,
+                title=vc_title,
+                phone=vc_phone,
+                email=vc_email,
+                website=vc_cfg["website"],
+                address=vc_addr,
+            )
+            vc_png = generate_qr_cards.build_qr_card_png(
+                payload=vcard_str,
+                company_name=vc_co,
+                card_title=f"{vc_name} · {vc_title}",
+                card_subtitle=vc_co,
+                footer_hint="📱 手机相机一扫 · 一键存入通讯录",
+            )
+            st.image(vc_png, width=320)
+            st.download_button(
+                "📥 下载电子通讯录名片码 (.png)",
+                data=vc_png,
+                file_name=f"{vc_name}_{vc_cfg['short_name']}_电子名片码.png",
+                mime="image/png",
+                type="primary",
+            )
+
+    # --- 子标签 3：批量外业资产/监测点贴纸 ---
+    with qr_tab3:
+        st.markdown("在下方表格修改或点底部 `+` 新增设备/监测点，一键生成整套可打印贴纸压缩包：")
+        asset_df = st.data_editor(
+            pd.DataFrame(generate_qr_cards.DEFAULT_ASSET_ROWS),
+            num_rows="dynamic",
+            width="stretch",
+            column_config={
+                "归属公司": st.column_config.SelectboxColumn(
+                    "归属公司",
+                    options=list(generate_qr_cards.QR_THEMES.keys()),
+                    default="西安施德普遥感科技有限公司",
+                )
+            },
+        )
+        if not asset_df.empty:
+            zip_bytes = generate_qr_cards.build_batch_qr_zip(asset_df)
+            st.download_button(
+                f"📦 一键打包下载全部 {len(asset_df)} 张资产二维码贴纸 (.zip)",
+                data=zip_bytes,
+                file_name=f"{datetime.now().strftime('%Y%m%d')}_外业资产二维码贴纸包.zip",
+                mime="application/zip",
+                type="primary",
+            )
+
+# ================= 模块 9：外业照片瘦身与留痕水印工坊 =================
+elif tool_choice.startswith("🖼️"):
+    st.title("🖼️ 外业照片批量瘦身 & 自动留痕水印工坊")
+    st.caption("告别几百 MB 发不出去的标书和 PPT：一键把手机/无人机原图无损瘦身 80%+，并在右下角印上专业外业时间地点留痕牌！")
+
+    ph_c1, ph_c2 = st.columns(2)
+    with ph_c1:
+        ph_company = st.radio("1️⃣ 选择留痕归属公司：", batch_photo_studio.PHOTO_COMPANIES)
+        ph_location = st.text_input("2️⃣ 外业拍摄地点 / 项目名：", value="陕西 · 秦岭生态修复现场")
+        ph_date = st.text_input("3️⃣ 指定拍摄日期（留空则自动读取照片原拍摄时间，读不到则用今天）：", value="")
+    with ph_c2:
+        ph_add_wm = st.toggle("开启右下角专业「外业留痕水印条」", value=True)
+        ph_max_w = st.slider("输出最大边长（像素，标书/PPT 推荐 1400~1600）：", 800, 2400, 1500, step=100)
+        ph_quality = st.slider("JPEG 清晰度（推荐 80~85，肉眼无损且体积骤降）：", 60, 95, 82, step=1)
+
+    ph_uploads = st.file_uploader(
+        "4️⃣ 拖入 1 张或几十张手机/无人机现场照片：",
+        type=["jpg", "jpeg", "png", "webp"],
+        accept_multiple_files=True,
+    )
+
+    if ph_uploads and st.button("⚡ 一键批量瘦身并印上留痕水印", type="primary"):
+        files_payload = [(uf.name, uf.getvalue()) for uf in ph_uploads]
+        with st.spinner(f"正在批量处理 {len(files_payload)} 张照片..."):
+            zip_data, stats_rows, preview_bytes = batch_photo_studio.batch_process_to_zip(
+                files_list=files_payload,
+                max_width=ph_max_w,
+                jpeg_quality=ph_quality,
+                add_watermark=ph_add_wm,
+                company_name=ph_company,
+                location_text=ph_location.strip() or "外业现场",
+                custom_date=ph_date,
+            )
+
+        st.success(f"🎉 全部 {len(stats_rows)} 张照片处理完成！")
+        p1, p2 = st.columns([1.2, 1])
+        with p1:
+            st.markdown("##### 📊 瘦身前后体积对比表")
+            st.dataframe(pd.DataFrame(stats_rows), width="stretch")
+            st.download_button(
+                f"📦 一键打包下载全部 {len(stats_rows)} 张照片 (.zip)",
+                data=zip_data,
+                file_name=f"{datetime.now().strftime('%Y%m%d')}_外业照片已瘦身加水印.zip",
+                mime="application/zip",
+                type="primary",
+            )
+        with p2:
+            if preview_bytes:
+                st.markdown("##### 👀 第 1 张处理效果实时预览")
+                st.image(preview_bytes, width="stretch")
+
+
 
 
 
