@@ -18,9 +18,10 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfgen import canvas
 
-# 直接复用咱们已经打磨好的全套办公与学习引擎！
+# 直接复用咱们已经打磨好的十大办公与学习引擎！
 import batch_photo_studio
 import build_project_map
+import doc_keyword_radar
 import ebook_to_obsidian
 import generate_qr_cards
 import generate_quotation_docx
@@ -78,11 +79,12 @@ def make_watermark_overlay(page_w: float, page_h: float, text: str, page_num: in
 
 # ================= 左侧导航栏 =================
 st.sidebar.title("🚀 全能 AI 办公总控台")
-st.sidebar.caption("Day 25 升级版 · 九大神器合体")
+st.sidebar.caption("Day 28 · 老板资产雷达与十项全能 🏆")
 
 tool_choice = st.sidebar.radio(
     "请选择要使用的功能模块：",
     [
+        "🏠 0. 老板主页与 AI 指挥指令库",
         "📲 1. 微信图文音归档 Notion",
         "📚 2. PDF 电子书入库 Obsidian",
         "📄 3. 双公司 PDF 合并加水印",
@@ -92,14 +94,113 @@ tool_choice = st.sidebar.radio(
         "📽️ 7. 双公司项目汇报 PPT 生成器",
         "📱 8. 企业二维码名片与资产贴纸",
         "🖼️ 9. 外业照片瘦身与留痕水印",
+        "🔎 10. 标书合同全能关键词雷达",
     ],
 )
 
 st.sidebar.divider()
 st.sidebar.success("🛡️ Sentry 黑匣子状态：" + ("已开启守护" if os.getenv("SENTRY_DSN") else "未配置 DSN"))
 
+# ================= 模块 0：老板主页与 AI 指挥指令库 =================
+if tool_choice.startswith("🏠"):
+    st.title("👑 老板总控台 · AI 时代指挥官速查手册")
+    st.caption("无需手敲一行代码：左边 10 大工具随时点开即用，下面 5 套「BOSS 指挥指令模板」复制就能精准指挥任何 AI 干活！")
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("个人与双公司官网", "2 座", "steprs.me / goldencompass.tech")
+    c2.metric("已集成自动化神器", "10 个", "Excel/Word/PPT/PDF/GIS 全通")
+    c3.metric("知识库双引擎", "Notion + Obsidian", "日历打卡 + 本地视觉书架")
+    c4.metric("云端护航体系", "Azure + Mongo + Sentry", "免绑卡学生包高配矩阵")
+
+    st.divider()
+    st.subheader("🧭 BOSS 四步指挥法（跟任何 AI 对话一次拿 95 分的万能公式）")
+    b1, b2, b3, b4 = st.columns(4)
+    b1.info("**B · 角色背景**\n\n先给 AI 戴帽子：\n*“你是10年经验的遥感行业招投标专家…”*")
+    b2.info("**O · 目标产出**\n\n明确要什么成品：\n*“输出带公式的 Excel / 5页 PPT / 正式报价单”*")
+    b3.warning("**S · 底线约束**\n\n划清不能踩的红线：\n*“绝不编造资质号、不传 .env 密钥、金额精确到分”*")
+    b4.success("**S · 验收标准**\n\n让 AI 自己汇报核对：\n*“先给大纲我确认，改完告诉我怎么检查效果”*")
+
+    st.subheader("📋 5 套老板高频 AI 指挥指令模板（点击代码框右上角一键复制，改掉【】里的字就能用）")
+    prompts = [
+        (
+            "1️⃣ 指挥 AI 写标书 / 技术服务方案",
+            "你是一位拥有10年遥感与生态环境修复经验的资深招投标技术总监。请基于【西安施德普遥感科技有限公司 / 陕西金罗盘生态科技有限公司】的真实业务，为【项目名称】起草一份技术服务方案大纲。\n约束：1. 严禁编造任何未提供的资质证书编号或虚假业绩；2. 结合“卫星遥感+无人机航测+地面调查”空天地一体化思路；3. 输出结构清晰的 Markdown，先给我看目录确认后再展开正文。",
+        ),
+        (
+            "2️⃣ 指挥 AI 审合同 / 排查磋商文件风险点",
+            "你是一位擅长工程技术服务合同审核的企业法务顾问。请帮我通读这份【合同/招标文件】，重点标出以下 5 类风险：1. 付款节点与尾款周期；2. 验收标准是否模糊；3. 违约金上限；4. 资质与人员硬性废标项；5. 知识产权归属。\n要求：用表格按【风险等级（高/中/低）｜原条款位置｜风险说明｜建议修改话术】列出。",
+        ),
+        (
+            "3️⃣ 指挥 AI 改装你的公司官网（steprs.me / goldencompass.tech）",
+            "请帮我修改本地项目【zhaojingwen0619.github.io 或 jinluopan-website】里的官网页面。需求：【例如：在联系我们板块新增联系电话和微信二维码 / 新增一个铜川生态评估项目案例】。\n约束：1. 保持原有蓝金/青绿配色和手机端自适应排版；2. 改完后先让我本地确认，再给我一键推送上线的终端命令。",
+        ),
+        (
+            "4️⃣ 指挥 AI 遇到电脑报错时 10 秒排错",
+            "我在运行【工具名称，如 upload_to_notion.py】时遇到了下面这段报错（附截图/报错文字）。请先用一句大白话告诉我到底出了什么问题（是不是网络抖动、文件放错位置、还是缺少后缀），再给我最简单的 1~2 步解决办法，不要讲复杂术语。",
+        ),
+        (
+            "5️⃣ 指挥 AI 汇总外业费用 / 整理微信群长文",
+            "请帮我把下面这份【外业费用记录 / 微信共读讨论记录】整理成结构化重点：1. 过滤掉“收到/好的/谢谢”等水贴；2. 按主题分条提炼核心观点与金句；3. 最后附带一份 3 行以内的管理层速览摘要，方便我直接粘贴进 Notion。",
+        ),
+    ]
+    for title_p, body_p in prompts:
+        with st.expander(title_p, expanded=False):
+            st.code(body_p, language="text")
+
+    st.divider()
+    st.subheader("🛡️ 全网学生包 & 付费订阅 · 防过期/防扣费年度雷达（实时倒计时）")
+    st.caption("每次打开工作台自动按当天日期重算剩余天数，重点标出「高价续费域名」与「需核对的付费项」，绝不被自动续费反撸！")
+
+    today_dt = datetime.now().date()
+    asset_radar_raw = [
+        {"工具/资产名称": "DataCamp 互动课（3个月）", "登录账号": "zhaojingwen0619@gmail.com", "到期日期": "2027-03-15", "扣费风险": "🟢 免绑卡（$0）", "到期前动作": "到期自动停；想听 Python 课趁 3 月前多看"},
+        {"工具/资产名称": "Icons8 素材库（3个月）", "登录账号": "GitHub 学生包登录", "到期日期": "2027-03-19", "扣费风险": "🟢 免绑卡（$0）", "到期前动作": "到期自动停；3 月前可提前多囤几套 SVG 图标"},
+        {"工具/资产名称": "JetBrains 全家桶 (PyCharm)", "登录账号": "License Q516KK9100", "到期日期": "2027-12-06", "扣费风险": "🟢 免绑卡（$0）", "到期前动作": "2027 年 11 月用西财邮箱免费续期 1 年"},
+        {"工具/资产名称": "施德普官网域名 steprs.me", "登录账号": "Namecheap", "到期日期": "2027-12-11", "扣费风险": "🟡 已关自动续费", "到期前动作": "2027 年 11 月底前手动续费，防止官网断网"},
+        {"工具/资产名称": "金罗盘官网域名 goldencompass.tech", "登录账号": "Name.com (#29631120)", "到期日期": "2027-12-11", "扣费风险": "🟠 已删卡（续费$89.99/年）", "到期前动作": "次年续费较贵！2027 年 11 月评估续费或换便宜后缀"},
+        {"工具/资产名称": "微软 Azure 学生云（余额 ¥665）", "登录账号": "1207732726@qq.com", "到期日期": "2027-12-18", "扣费风险": "🟢 免绑卡（$0）", "到期前动作": "平时保持 my-first-vm 关机；到期前按需使用"},
+        {"工具/资产名称": "Sentry 线上黑匣子团队版", "登录账号": "zhaojingwen0619@gmail.com", "到期日期": "2027-12-28", "扣费风险": "🟢 免绑卡+已锁按量", "到期前动作": "2027 年底在校可免费续 1 年"},
+        {"工具/资产名称": "Google Earth Engine 社区版", "登录账号": "my-gee-study-519508", "到期日期": "2028-06-30", "扣费风险": "🟢 免绑卡（150h/月）", "到期前动作": "长期免费非商业配额，到期前重验身份即可"},
+        {"工具/资产名称": "Notion 商业版主力", "登录账号": "zhaojingwen0619@gmail.com", "到期日期": "按月/年计费", "扣费风险": "🔴 付费订阅（$20~24/月）", "到期前动作": "在 Notion 设置→账单随时评估是否继续续费"},
+        {"工具/资产名称": "Google AI Pro 会员", "登录账号": "woaianuo@gmail.com", "到期日期": "需核对账单", "扣费风险": "🔴 需核对 one.google.com", "到期前动作": "登录 one.google.com/settings 确认到期与续费日"},
+        {"工具/资产名称": "Notion 教育 Plus 版（访客挂靠）", "登录账号": "2431321207@xaufe.edu.cn", "到期日期": "每年续验", "扣费风险": "🟢 免绑卡（$0）", "到期前动作": "已共享 Full access 给主力号，每年收校邮续验"},
+        {"工具/资产名称": "MongoDB Atlas / Deepnote / Copilot", "登录账号": "zhaojingwen0619@gmail.com", "到期日期": "长期/随学生包", "扣费风险": "🟢 免绑卡+$0预算锁", "到期前动作": "M0 永久免费 / Deepnote 已关按量 / Copilot 已设 $0"},
+    ]
+
+    radar_rows = []
+    for item in asset_radar_raw:
+        exp_str = item["到期日期"]
+        days_display = exp_str
+        status_flag = "📌 长期/按期"
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", exp_str):
+            exp_dt = datetime.strptime(exp_str, "%Y-%m-%d").date()
+            left_days = (exp_dt - today_dt).days
+            days_display = f"还剩 {left_days} 天" if left_days >= 0 else f"已过期 {-left_days} 天"
+            if left_days < 0:
+                status_flag = "🚨 已过期"
+            elif left_days <= 90:
+                status_flag = "🟡 90天内到期"
+            else:
+                status_flag = "🟢 安全充足"
+        elif "🔴" in item["扣费风险"]:
+            status_flag = "⚠️ 重点关注账单"
+
+        radar_rows.append(
+            {
+                "状态": status_flag,
+                "工具/资产名称": item["工具/资产名称"],
+                "登录账号": item["登录账号"],
+                "到期日期": exp_str,
+                "剩余倒计时": days_display,
+                "扣费风险": item["扣费风险"],
+                "到期前动作": item["到期前动作"],
+            }
+        )
+
+    st.dataframe(pd.DataFrame(radar_rows), width="stretch")
+
 # ================= 模块 1：微信图文音归档 Notion =================
-if tool_choice.startswith("📲"):
+elif tool_choice.startswith("📲"):
     st.title("📲 微信图文音一键永久归档 Notion")
     st.caption("无需手动新建 .txt 或翻找文件夹：直接在网页里粘贴聊天文字、拖入图片与 .m4a 录音，一键离线识字直传 Notion！")
 
@@ -663,6 +764,78 @@ elif tool_choice.startswith("🖼️"):
             if preview_bytes:
                 st.markdown("##### 👀 第 1 张处理效果实时预览")
                 st.image(preview_bytes, width="stretch")
+
+# ================= 模块 10：标书合同全能关键词雷达 =================
+elif tool_choice.startswith("🔎"):
+    st.title("🔎 标书 / 合同 / 资料库全能关键词雷达")
+    st.caption("一次同时穿透几十份 PDF、Word（含表格）、Excel 与 TXT/MD 文档 · 1 秒精准定位到第几页/第几行并导出核对表！")
+
+    kw_input = st.text_input(
+        "1️⃣ 输入要排查的关键词（多个关键词用空格隔开，例如：保证金 资质 交付 遥感）：",
+        value="施德普 遥感 报价",
+    )
+    scan_mode = st.radio(
+        "2️⃣ 选择扫描来源：",
+        ["📤 拖入一批混装文件（PDF / Word / Excel / TXT / MD）", "📂 直接穿透扫描 Mac 本地整个文件夹"],
+        horizontal=True,
+    )
+
+    radar_uploads = []
+    folder_str = ""
+    if scan_mode.startswith("📤"):
+        radar_uploads = st.file_uploader(
+            "拖入需要联合排查的任意数量文件：",
+            type=["pdf", "docx", "xlsx", "txt", "md"],
+            accept_multiple_files=True,
+        )
+    else:
+        folder_str = st.text_input(
+            "粘贴或输入本地文件夹完整路径（支持自动扫里面全部子文件夹）：",
+            value="/Users/step/Documents/Obsidian数字图书馆",
+        )
+
+    if st.button("🔎 立即启动多文档穿透扫描", type="primary"):
+        keywords = [k.strip() for k in re.split(r"[\s,，;；]+", kw_input) if k.strip()]
+        if not keywords:
+            st.warning("请至少输入 1 个关键词哦！")
+        else:
+            all_hits = []
+            scanned_files = 0
+            with st.spinner("雷达正在高速穿透所有文档页码与表格，请稍候..."):
+                if scan_mode.startswith("📤"):
+                    for uf in radar_uploads:
+                        scanned_files += 1
+                        all_hits.extend(doc_keyword_radar.scan_single_file(uf.name, uf.getvalue(), keywords))
+                else:
+                    target_dir = Path(folder_str.strip()).expanduser()
+                    if not target_dir.exists() or not target_dir.is_dir():
+                        st.error(f"找不到这个文件夹，请检查路径：{target_dir}")
+                    else:
+                        scanned_files, all_hits = doc_keyword_radar.scan_folder(target_dir, keywords)
+
+            if scanned_files == 0:
+                st.warning("没有发现可扫描的 PDF / Word / Excel / TXT / MD 文件！")
+            else:
+                m1, m2, m3 = st.columns(3)
+                m1.metric("共扫描文档", f"{scanned_files} 份")
+                m2.metric("精准命中总次数", f"{len(all_hits)} 处")
+                matched_files_cnt = len({h["文件名"] for h in all_hits}) if all_hits else 0
+                m3.metric("涉及文档数", f"{matched_files_cnt} 份")
+
+                if all_hits:
+                    hits_df = pd.DataFrame(all_hits)
+                    st.dataframe(hits_df, width="stretch")
+                    xlsx_bytes = doc_keyword_radar.export_hits_to_excel(all_hits)
+                    st.download_button(
+                        "📥 一键导出《关键词排查核对表.xlsx》",
+                        data=xlsx_bytes,
+                        file_name=f"{datetime.now().strftime('%Y%m%d')}_多文档关键词排查核对表.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        type="primary",
+                    )
+                else:
+                    st.info("本次扫描的文档里未出现上述关键词，换个词试试看！")
+
 
 
 
